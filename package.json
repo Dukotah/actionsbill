@@ -1,0 +1,27 @@
+{
+  "name": "actionsbill",
+  "version": "1.0.0",
+  "description": "GitHub Actions cost calculator — enter workflow run time, frequency, and OS to see your monthly Actions bill including the 2026 platform fee, with per-workflow breakdowns and optimization tips.",
+  "type": "module",
+  "license": "MIT",
+  "author": "Dukotah",
+  "homepage": "https://dukotah.github.io/actionsbill/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Dukotah/actionsbill.git"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "keywords": [
+    "github-actions",
+    "cost-calculator",
+    "ci-cd",
+    "github-actions-pricing",
+    "billing",
+    "devops",
+    "platform-fee",
+    "actions-minutes",
+    "self-hosted-runner"
+  ]
+}

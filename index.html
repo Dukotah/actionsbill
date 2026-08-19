@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ActionsBill — GitHub Actions Cost Calculator (2026 pricing)</title>
+  <meta name="description" content="Estimate your monthly GitHub Actions bill before it surprises you. Enter workflow minutes, frequency, and OS — get per-workflow cost breakdowns including the 2026 platform fee, plus practical tips to cut the bill." />
+  <meta name="color-scheme" content="dark" />
+  <link rel="stylesheet" href="styles/main.css" />
+</head>
+<body>
+  <div class="wrap">
+    <header class="masthead">
+      <h1>Actions<span class="bill">Bill</span></h1>
+      <p class="tagline">
+        See your monthly GitHub Actions bill before it surprises you — with the
+        2026 platform fee included and practical tips to cut it.
+      </p>
+      <p class="updated">
+        Pricing data updated <code id="pricing-date">2026-01-15</code>.
+        Linux $0.008 + $0.002 platform fee · Windows 2× · macOS 10× per minute.
+      </p>
+    </header>
+
+    <div class="layout">
+      <!-- LEFT: inputs + results -->
+      <main>
+        <section class="panel" aria-labelledby="inputs-h">
+          <h2 id="inputs-h">Your workflows</h2>
+
+          <div class="settings">
+            <div class="field">
+              <label for="plan">GitHub plan</label>
+              <select id="plan">
+                <option value="free">Free (2,000 min/mo)</option>
+                <option value="team">Team — $4/user (3,000 min/mo)</option>
+                <option value="enterprise">Enterprise — $21/user (50,000 min/mo)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="repo">Repository type</label>
+              <select id="repo">
+                <option value="private">Private (metered)</option>
+                <option value="public">Public (free)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="seats">Paid seats</label>
+              <input type="number" id="seats" min="1" step="1" value="1" />
+            </div>
+          </div>
+
+          <h3>Load an example</h3>
+          <div class="examples" id="examples"></div>
+
+          <div class="workflows">
+            <div class="wf-head" aria-hidden="true">
+              <span>Workflow</span>
+              <span>Min / run</span>
+              <span>Runs / day</span>
+              <span>OS</span>
+              <span>Jobs</span>
+              <span></span>
+            </div>
+            <div id="wf-list"></div>
+          </div>
+
+          <div class="row-actions">
+            <button class="btn ghost" id="add-workflow" type="button">+ Add workflow</button>
+          </div>
+        </section>
+
+        <section class="panel" aria-labelledby="results-h" style="margin-top:20px">
+          <h2 id="results-h">Estimated bill</h2>
+
+          <div class="headline" id="headline">
+            <span class="big" id="total-monthly">$0.00</span>
+            <span class="per">/ month</span>
+          </div>
+          <p class="per" id="headline-sub" style="margin:0"></p>
+
+          <div class="summary-grid">
+            <div class="stat"><div class="k">Per run (all)</div><div class="v" id="stat-per-run">$0.00</div></div>
+            <div class="stat"><div class="k">Per day</div><div class="v" id="stat-per-day">$0.00</div></div>
+            <div class="stat"><div class="k">Per year</div><div class="v" id="stat-annual">$0.00</div></div>
+            <div class="stat"><div class="k">Allowance min used</div><div class="v" id="stat-minutes">0 min</div></div>
+          </div>
+
+          <div class="allowance" id="allowance" hidden>
+            <div class="lbl">
+              <span>Included minutes used</span>
+              <span><span id="allowance-used">0</span> / <span id="allowance-total">0</span></span>
+            </div>
+            <div class="bar" id="allowance-bar"><span id="allowance-fill" style="width:0%"></span></div>
+            <div class="lbl" style="margin-top:5px"><span id="allowance-remaining"></span><span></span></div>
+          </div>
+
+          <h3>Per-workflow breakdown</h3>
+          <table class="breakdown">
+            <thead>
+              <tr>
+                <th>Workflow</th>
+                <th>Cost / run</th>
+                <th>Frequency</th>
+                <th>Billed min / mo</th>
+                <th>Cost / mo</th>
+              </tr>
+            </thead>
+            <tbody id="breakdown-body"></tbody>
+          </table>
+        </section>
+      </main>
+
+      <!-- RIGHT: plan comparison + tips -->
+      <aside>
+        <section class="panel" aria-labelledby="plans-h">
+          <h2 id="plans-h">Plan comparison</h2>
+          <div class="plan-cards" id="plan-cards"></div>
+          <p class="note">
+            Included minutes are counted in Linux-equivalent minutes: a Windows
+            minute uses 2, a macOS minute uses 10. Public repositories on
+            standard runners are free and draw no allowance.
+          </p>
+        </section>
+
+        <section class="panel" aria-labelledby="tips-h" style="margin-top:20px">
+          <h2 id="tips-h">Cut your bill</h2>
+          <ul class="tips" id="tips"></ul>
+        </section>
+      </aside>
+    </div>
+
+    <footer class="foot">
+      <p>
+        ActionsBill is a free static estimate — not affiliated with GitHub.
+        Figures are approximations of GitHub's public pricing; confirm against
+        your billing dashboard. Nothing you enter leaves your browser.
+      </p>
+      <p>
+        Open source ·
+        <a href="https://github.com/Dukotah/actionsbill">github.com/Dukotah/actionsbill</a>
+        · MIT
+      </p>
+    </footer>
+  </div>
+
+  <script type="module">
+    import { init } from './src/app.js';
+    init();
+  </script>
+</body>
+</html>
