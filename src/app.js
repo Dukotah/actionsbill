@@ -53,8 +53,16 @@ function renderWorkflowRows() {
   });
 }
 
+// Full HTML escape, safe for both element-text and double-quoted attribute
+// contexts. Escapes & first so already-escaped entities are not double-counted
+// out of order. Used everywhere user-supplied strings enter innerHTML.
 function escapeAttr(s) {
-  return String(s == null ? '' : s).replace(/"/g, '&quot;').replace(/</g, '&lt;');
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
 // ---- reading state back from the DOM --------------------------------------

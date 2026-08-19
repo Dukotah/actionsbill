@@ -47,8 +47,10 @@ export function getPlan(planId) {
  */
 export function computeWorkflow(wf, { isPrivate = true } = {}) {
   const runner = getRunner(wf.os);
-  const jobs = Math.max(1, Math.floor(Number(wf.parallelJobs) || 1));
-  const runsPerDay = Math.max(0, Number(wf.runsPerDay) || 0);
+  const rawJobs = Math.floor(Number(wf.parallelJobs));
+  const jobs = Number.isFinite(rawJobs) ? Math.max(1, rawJobs) : 1;
+  const rawRpd = Number(wf.runsPerDay);
+  const runsPerDay = Number.isFinite(rawRpd) ? Math.max(0, rawRpd) : 0;
   const billed = billedMinutes(wf.minutes);
 
   // Total billed minutes per single trigger of the workflow (all parallel jobs).
@@ -99,8 +101,21 @@ export function computeBill(workflows, options = {}) {
   const { plan = 'free', isPrivate = true, seats = 1 } = options;
   const planDef = getPlan(plan);
 
-  const lines = (workflows || [])
-    .filter((wf) => wf && Number(wf.minutes) > 0 && Number(wf.runsPerDay) >= 0)
+  // Accept only a real array; anything else (string, object, null) is treated
+  // as no workflows rather than throwing.
+  const list = Array.isArray(workflows) ? workflows : [];
+  const lines = list
+    .filter((wf) => {
+      if (!wf) return false;
+      const m = Number(wf.minutes);
+      // Require a finite, positive run length. Infinity / NaN are rejected so a
+      // bogus input never becomes a silent $0 line.
+      if (!Number.isFinite(m) || m <= 0) return false;
+      // runsPerDay may be blank/NaN (treated as 0 downstream) but never negative.
+      const rpd = Number(wf.runsPerDay);
+      if (Number.isFinite(rpd) && rpd < 0) return false;
+      return true;
+    })
     .map((wf) => computeWorkflow(wf, { isPrivate }));
 
   const grossCostPerMonth = sum(lines, 'costPerMonth');
@@ -206,7 +221,8 @@ export function clamp(n, lo, hi) {
 
 /** Format a dollar amount for display, e.g. 12.5 -> "$12.50". */
 export function formatMoney(n) {
-  const v = Number(n) || 0;
+  const raw = Number(n);
+  const v = Number.isFinite(raw) ? raw : 0;
   if (v !== 0 && Math.abs(v) < 0.01) {
     return `$${v.toFixed(4)}`;
   }
@@ -218,6 +234,7 @@ export function formatMoney(n) {
 
 /** Format a minute count, e.g. 2500 -> "2,500 min". */
 export function formatMinutes(n) {
-  const v = Math.round(Number(n) || 0);
+  const raw = Number(n);
+  const v = Number.isFinite(raw) ? Math.round(raw) : 0;
   return `${v.toLocaleString('en-US')} min`;
 }
