@@ -31,12 +31,38 @@ test('buildTips: private repo with cost always suggests caching first', () => {
   assert.equal(tips[0].impact, 'high');
 });
 
-test('buildTips: always mentions the 2026 platform fee', () => {
+test('buildTips: no longer emits the (false) per-minute platform-fee tip', () => {
+  // The $0.002 fee is bundled into hosted rates; there is no separate per-minute
+  // charge to warn about. The old platform-fee tip must be gone.
   const bill = computeBill(
     [{ name: 'CI', minutes: 3, runsPerDay: 2, os: 'linux', parallelJobs: 1 }],
     { plan: 'free', isPrivate: true, seats: 1 }
   );
-  assert.ok(tipIds(buildTips(bill)).includes('platform-fee'));
+  assert.ok(!tipIds(buildTips(bill)).includes('platform-fee'));
+});
+
+test('buildTips: caching/path-filter/concurrency tips ship copy-paste YAML', () => {
+  const bill = computeBill(
+    [{ name: 'CI', minutes: 8, runsPerDay: 5, os: 'linux', parallelJobs: 1 }],
+    { plan: 'free', isPrivate: true, seats: 1 }
+  );
+  const tips = buildTips(bill);
+  for (const id of ['caching', 'path-filter', 'concurrency']) {
+    const t = tips.find((x) => x.id === id);
+    assert.ok(t, `${id} present`);
+    assert.ok(typeof t.yaml === 'string' && t.yaml.trim().length > 0, `${id} has yaml`);
+  }
+});
+
+test('buildTips: os-choice tip quotes the corrected post-cut rates, not stale ones', () => {
+  const bill = computeBill(
+    [{ name: 'mac', minutes: 10, runsPerDay: 2, os: 'macos', parallelJobs: 1 }],
+    { plan: 'team', isPrivate: true, seats: 1 }
+  );
+  const os = buildTips(bill).find((t) => t.id === 'os-choice');
+  assert.ok(os);
+  assert.ok(os.detail.includes('0.006'), 'quotes new Linux rate');
+  assert.ok(!os.detail.includes('0.008'), 'does not quote stale Linux rate');
 });
 
 test('buildTips: expensive OS usage triggers the os-choice tip', () => {

@@ -1,7 +1,7 @@
 {
   "name": "actionsbill",
-  "version": "1.0.0",
-  "description": "GitHub Actions cost calculator — enter workflow run time, frequency, and OS to see your monthly Actions bill including the 2026 platform fee, with per-workflow breakdowns and optimization tips.",
+  "version": "1.1.0",
+  "description": "GitHub Actions cost calculator with correct post-Jan-2026 rates — paste your workflow YAML, compare Linux/Windows/macOS side by side, and share a permalink to your monthly bill. Per-workflow breakdowns and copy-paste optimization tips included.",
   "type": "module",
   "license": "MIT",
   "author": "Dukotah",

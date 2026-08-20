@@ -56,6 +56,59 @@ header.masthead p.tagline {
   margin-top: 8px;
 }
 .updated code { color: var(--text); }
+.updated a { color: var(--accent); }
+.pricing-note {
+  font-size: 0.78rem;
+  color: var(--muted);
+  margin: 6px auto 0;
+  max-width: 640px;
+}
+
+/* paste-your-YAML input */
+.hint {
+  font-size: 0.82rem;
+  color: var(--muted);
+  margin: 0 0 8px;
+}
+.hint code { color: var(--text); }
+.yaml-input {
+  width: 100%;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text);
+  padding: 10px;
+  font-family: var(--mono);
+  font-size: 0.82rem;
+  line-height: 1.5;
+  resize: vertical;
+}
+.yaml-input.drag { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.yaml-status { font-size: 0.8rem; align-self: center; }
+.yaml-status.ok { color: var(--accent-2); }
+.yaml-status.err { color: var(--warn); }
+
+/* copy-paste YAML inside a tip */
+.tip-yaml { margin-top: 8px; }
+.tip-yaml pre {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 8px 10px;
+  margin: 6px 0 0;
+  overflow-x: auto;
+  font-size: 0.76rem;
+  line-height: 1.45;
+}
+.tip-yaml code { font-family: var(--mono); color: var(--text); }
+button.btn.tiny {
+  padding: 3px 9px;
+  font-size: 0.72rem;
+}
+
+/* OS comparison table premium highlighting */
+.os-compare-table td:last-child { font-family: var(--mono); color: var(--warn); }
+.os-compare-table tr:first-child td:last-child { color: var(--accent-2); }
 
 .layout {
   display: grid;

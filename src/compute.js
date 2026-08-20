@@ -134,19 +134,16 @@ export function computeBill(workflows, options = {}) {
     ? Math.min(100, (allowanceMinutesUsed / included) * 100)
     : 0;
 
-  // The bill applies the free allowance proportionally: minutes covered by the
-  // allowance are free, the rest bill at list price. We approximate the overage
-  // cost by scaling the gross cost by the fraction of allowance-minutes that
-  // spilled over. When no allowance applies (public repo) overage == gross.
-  let overageCost;
-  if (!isPrivate) {
-    overageCost = 0;
-  } else if (allowanceMinutesUsed <= 0) {
-    overageCost = 0;
-  } else {
-    const overageFraction = overageMinutes / allowanceMinutesUsed;
-    overageCost = grossCostPerMonth * overageFraction;
-  }
+  // Charge overage per-OS at that OS's real dollar rate, not a blended average.
+  //
+  // A mixed Linux+Windows+macOS bill must not smear cheap Linux minutes and
+  // expensive macOS minutes into one average — that gives a wrong dollar figure
+  // on exactly the mixed-OS flagship examples the tool ships. Instead we spend
+  // the plan's free allowance on the CHEAPEST-per-allowance-minute lines first
+  // (best case for the user), then bill whatever spills over at each line's own
+  // real rate. This matches how you'd want your included minutes spent and keeps
+  // the total accurate to the dollar rather than to a smear.
+  const overageCost = computeOverageCost(lines, included, isPrivate);
 
   const subscriptionCost = planDef.seatPrice * Math.max(1, Math.floor(seats));
   const totalMonthly = overageCost + subscriptionCost;
@@ -174,6 +171,41 @@ export function computeBill(workflows, options = {}) {
     totalAnnual: totalMonthly * MONTHS_PER_YEAR,
     withinAllowance: overageMinutes === 0 && isPrivate,
   };
+}
+
+/**
+ * Same set of workflows priced on each OS in turn, for a side-by-side compare.
+ *
+ * For every runner (Linux/Windows/macOS) we re-price the whole workflow set as
+ * if every job ran on that OS, and return each OS's gross monthly cost plus the
+ * multiplier relative to the cheapest (Linux). This makes the "macOS is 10x"
+ * lesson concrete for the exact workflows the user entered.
+ */
+export function compareOS(workflows, options = {}) {
+  const { isPrivate = true } = options;
+  const rows = Object.values(RUNNERS).map((runner) => {
+    const forced = (Array.isArray(workflows) ? workflows : []).map((wf) => ({
+      ...wf,
+      os: runner.id,
+    }));
+    const bill = computeBill(forced, { ...options, isPrivate });
+    return {
+      os: runner.id,
+      osLabel: runner.label,
+      grossCostPerMonth: bill.grossCostPerMonth,
+      totalMonthly: bill.totalMonthly,
+      overageCost: bill.overageCost,
+    };
+  });
+  const cheapest = rows.reduce(
+    (min, r) => (r.grossCostPerMonth < min ? r.grossCostPerMonth : min),
+    Infinity
+  );
+  const base = Number.isFinite(cheapest) && cheapest > 0 ? cheapest : 0;
+  return rows.map((r) => ({
+    ...r,
+    multiplier: base > 0 ? r.grossCostPerMonth / base : 1,
+  }));
 }
 
 /**
@@ -207,6 +239,46 @@ export function cachingSavings(grossMonthly, fraction = 0.4) {
     monthlyAfter: grossMonthly - saved,
     annualSaved: saved * MONTHS_PER_YEAR,
   };
+}
+
+/**
+ * Overage dollars for a set of computed lines against an included-minutes
+ * allowance, billed per-OS at each line's real rate.
+ *
+ * The allowance is spent cheapest-first: lines are ordered by dollar cost per
+ * allowance-minute (Linux is cheapest, macOS most expensive), the free
+ * allowance covers as many of the cheapest allowance-minutes as it can, and the
+ * remainder of each line bills at that line's own real per-allowance-minute
+ * dollar rate. This bills a mixed Linux/Windows/macOS workflow correct dollars
+ * instead of a blended smear.
+ *
+ * Public repos (isPrivate false) cost nothing.
+ */
+export function computeOverageCost(lines, included, isPrivate) {
+  if (!isPrivate) return 0;
+
+  // Per-line: allowance minutes consumed and the real dollars they cost, plus
+  // the dollar rate per allowance-minute used to order cheapest-first.
+  const rows = lines
+    .map((l) => {
+      const allowMin = l.allowanceMinutesPerMonth || 0;
+      const cost = l.costPerMonth || 0;
+      const ratePerAllowMin = allowMin > 0 ? cost / allowMin : 0;
+      return { allowMin, cost, ratePerAllowMin };
+    })
+    .filter((r) => r.allowMin > 0)
+    .sort((a, b) => a.ratePerAllowMin - b.ratePerAllowMin);
+
+  let remainingAllowance = Math.max(0, included);
+  let overage = 0;
+  for (const r of rows) {
+    const covered = Math.min(remainingAllowance, r.allowMin);
+    remainingAllowance -= covered;
+    const billableMin = r.allowMin - covered;
+    // Bill the spilled-over minutes at THIS line's own real dollar rate.
+    overage += billableMin * r.ratePerAllowMin;
+  }
+  return overage;
 }
 
 // ---- small helpers ---------------------------------------------------------

@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-label="ActionsBill — GitHub Actions Cost Calculator with 2026 pricing">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0d1117"/>
+      <stop offset="1" stop-color="#161b22"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="630" fill="url(#bg)"/>
+  <rect x="0" y="0" width="1200" height="8" fill="#3fb950"/>
+  <text x="80" y="150" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="72" font-weight="800" fill="#e6edf3" letter-spacing="-2">Actions<tspan fill="#3fb950">Bill</tspan></text>
+  <text x="80" y="215" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="34" fill="#9198a1">GitHub Actions Cost Calculator — correct 2026 pricing</text>
+
+  <!-- rate chips -->
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="30">
+    <rect x="80" y="270" width="300" height="70" rx="12" fill="#1c2129" stroke="#30363d"/>
+    <text x="105" y="314" fill="#e6edf3">Linux <tspan fill="#3fb950">$0.006</tspan>/min</text>
+    <rect x="400" y="270" width="320" height="70" rx="12" fill="#1c2129" stroke="#30363d"/>
+    <text x="425" y="314" fill="#e6edf3">Windows <tspan fill="#d29922">$0.010</tspan>/min</text>
+    <rect x="740" y="270" width="300" height="70" rx="12" fill="#1c2129" stroke="#30363d"/>
+    <text x="765" y="314" fill="#e6edf3">macOS <tspan fill="#f85149">$0.062</tspan>/min</text>
+  </g>
+
+  <text x="80" y="430" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="30" fill="#e6edf3">Paste your workflow YAML · compare all 3 runner OSes</text>
+  <text x="80" y="475" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="30" fill="#e6edf3">Share a permalink to your bill · nothing leaves your browser</text>
+
+  <text x="80" y="560" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="26" fill="#9198a1">GitHub cut hosted Actions rates ~39% on Jan 1 2026 — see your real bill.</text>
+  <text x="80" y="598" font-family="ui-monospace, monospace" font-size="24" fill="#2f81f7">dukotah.github.io/actionsbill</text>
+</svg>

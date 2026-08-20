@@ -4,8 +4,20 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ActionsBill — GitHub Actions Cost Calculator (2026 pricing)</title>
-  <meta name="description" content="Estimate your monthly GitHub Actions bill before it surprises you. Enter workflow minutes, frequency, and OS — get per-workflow cost breakdowns including the 2026 platform fee, plus practical tips to cut the bill." />
+  <meta name="description" content="Estimate your monthly GitHub Actions bill with the correct post-Jan-2026 rates (Linux $0.006, Windows $0.010, macOS $0.062). Paste your workflow YAML, compare all 3 runner OSes, and share a permalink to your bill. Nothing you enter leaves your browser." />
   <meta name="color-scheme" content="dark" />
+
+  <!-- Open Graph / Twitter share card -->
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="ActionsBill — GitHub Actions Cost Calculator (2026 pricing)" />
+  <meta property="og:description" content="Correct post-Jan-2026 GitHub Actions rates. Paste your workflow YAML, compare Linux vs Windows vs macOS, and share a permalink to your monthly bill." />
+  <meta property="og:image" content="og.svg" />
+  <meta property="og:url" content="https://dukotah.github.io/actionsbill/" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="ActionsBill — GitHub Actions Cost Calculator (2026 pricing)" />
+  <meta name="twitter:description" content="Correct post-Jan-2026 GitHub Actions rates. Paste your workflow YAML, compare all 3 OSes, share a permalink." />
+  <meta name="twitter:image" content="og.svg" />
+
   <link rel="stylesheet" href="styles/main.css" />
 </head>
 <body>
@@ -13,13 +25,16 @@
     <header class="masthead">
       <h1>Actions<span class="bill">Bill</span></h1>
       <p class="tagline">
-        See your monthly GitHub Actions bill before it surprises you — with the
-        2026 platform fee included and practical tips to cut it.
+        GitHub cut Actions prices up to ~39% in 2026 — see your real monthly
+        bill now, with correct post-cut rates and practical tips to cut it further.
       </p>
       <p class="updated">
-        Pricing data updated <code id="pricing-date">2026-01-15</code>.
-        Linux $0.008 + $0.002 platform fee · Windows 2× · macOS 10× per minute.
+        Pricing updated <code id="pricing-date">2026-08-19</code> ·
+        Linux $0.006 · Windows $0.010 · macOS $0.062 per minute.
+        <a id="src-calculator" href="https://github.com/pricing/calculator" target="_blank" rel="noopener">GitHub's calculator</a> ·
+        <a id="src-docs" href="https://docs.github.com/en/billing/managing-billing-for-github-actions/about-billing-for-github-actions" target="_blank" rel="noopener">billing docs</a>
       </p>
+      <p class="pricing-note" id="pricing-note"></p>
     </header>
 
     <div class="layout">
@@ -50,7 +65,20 @@
             </div>
           </div>
 
-          <h3>Load an example</h3>
+          <h3>Paste your workflow YAML</h3>
+          <p class="hint">
+            Paste a <code>.github/workflows/*.yml</code> file (or drag it in) to
+            auto-fill jobs, runner OS, and matrix job counts. Then set each
+            workflow's minutes/run and runs/day — those aren't in the file.
+          </p>
+          <textarea id="yaml-input" class="yaml-input" rows="6"
+                    placeholder="name: CI&#10;on: [push]&#10;jobs:&#10;  build:&#10;    runs-on: ubuntu-latest&#10;    strategy:&#10;      matrix:&#10;        node: [18, 20, 22]"></textarea>
+          <div class="row-actions">
+            <button class="btn" id="yaml-import" type="button">Import workflow</button>
+            <span class="yaml-status" id="yaml-status"></span>
+          </div>
+
+          <h3>Or load an example</h3>
           <div class="examples" id="examples"></div>
 
           <div class="workflows">
@@ -78,6 +106,12 @@
             <span class="per">/ month</span>
           </div>
           <p class="per" id="headline-sub" style="margin:0"></p>
+          <div class="row-actions" style="margin-top:10px">
+            <button class="btn ghost" id="share-link" type="button"
+                    title="Copy a link that reproduces this exact estimate">
+              Copy link to this estimate
+            </button>
+          </div>
 
           <div class="summary-grid">
             <div class="stat"><div class="k">Per run (all)</div><div class="v" id="stat-per-run">$0.00</div></div>
@@ -108,6 +142,24 @@
             </thead>
             <tbody id="breakdown-body"></tbody>
           </table>
+
+          <div id="os-compare" hidden>
+            <h3>Same workflows on each runner OS</h3>
+            <p class="hint">
+              Your exact workflows priced as if every job ran on that OS —
+              a concrete look at the Windows and macOS premium.
+            </p>
+            <table class="breakdown os-compare-table">
+              <thead>
+                <tr>
+                  <th>Runner OS</th>
+                  <th>Gross cost / mo</th>
+                  <th>vs Linux</th>
+                </tr>
+              </thead>
+              <tbody id="os-compare-body"></tbody>
+            </table>
+          </div>
         </section>
       </main>
 

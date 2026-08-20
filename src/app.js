@@ -1,10 +1,18 @@
 // UI glue for ActionsBill. This is the ONLY file that touches the DOM.
 // All cost math lives in ./compute.js and ./tips.js (pure, node-testable).
 
-import { computeBill, formatMoney, formatMinutes } from './compute.js';
+import { computeBill, compareOS, formatMoney, formatMinutes } from './compute.js';
 import { buildTips } from './tips.js';
-import { RUNNERS, PLANS, PRICING_UPDATED } from '../data/pricing.js';
+import {
+  RUNNERS,
+  PLANS,
+  PRICING_UPDATED,
+  PRICING_SOURCES,
+  PRICING_NOTE,
+} from '../data/pricing.js';
 import { EXAMPLES, emptyWorkflow } from '../data/examples.js';
+import { parseWorkflowYaml } from './parseWorkflow.js';
+import { encodeState, decodeState } from './share.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 
@@ -103,7 +111,62 @@ function render() {
   renderAllowance(bill);
   renderBreakdown(bill);
   renderPlanCards();
+  renderOsCompare(bill);
   renderTips(bill);
+  updatePermalink();
+}
+
+// ---- permalink (share) state ----------------------------------------------
+
+// Debounced write of the current state into the URL hash, so a reload or a
+// copied link reproduces the exact bill. History is replaced, not pushed, so
+// the back button is not flooded on every keystroke.
+let permalinkTimer = null;
+function updatePermalink() {
+  if (typeof window === 'undefined' || !window.history) return;
+  clearTimeout(permalinkTimer);
+  permalinkTimer = setTimeout(() => {
+    try {
+      const hash = encodeState(state);
+      window.history.replaceState(null, '', '#' + hash);
+    } catch {
+      /* never let a share-link failure break the calculator */
+    }
+  }, 150);
+}
+
+function currentShareUrl() {
+  const base = window.location.href.split('#')[0];
+  return base + '#' + encodeState(state);
+}
+
+async function copyShareLink(btn) {
+  const url = currentShareUrl();
+  let ok = false;
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(url);
+      ok = true;
+    }
+  } catch {
+    ok = false;
+  }
+  if (!ok) {
+    // Fallback: reflect the link into the address bar so the user can copy it.
+    try {
+      window.history.replaceState(null, '', '#' + encodeState(state));
+    } catch {
+      /* ignore */
+    }
+  }
+  if (btn) {
+    const original = btn.dataset.label || btn.textContent;
+    btn.dataset.label = original;
+    btn.textContent = ok ? 'Link copied ✓' : 'Copy from address bar';
+    setTimeout(() => {
+      btn.textContent = original;
+    }, 1800);
+  }
 }
 
 function renderHeadline(bill) {
@@ -227,6 +290,38 @@ function renderPlanCards() {
   }
 }
 
+// Same workflows priced on Ubuntu vs Windows vs macOS, side by side, so the
+// "macOS is 10x" lesson is concrete for the exact workflows entered.
+function renderOsCompare(bill) {
+  const box = $('#os-compare');
+  const tbody = $('#os-compare-body');
+  if (!box || !tbody) return;
+  if (!bill.isPrivate || bill.lines.length === 0) {
+    box.hidden = true;
+    return;
+  }
+  box.hidden = false;
+  tbody.innerHTML = '';
+  const rows = compareOS(state.workflows, {
+    plan: state.plan,
+    isPrivate: state.isPrivate,
+    seats: state.seats,
+  });
+  for (const r of rows) {
+    const tr = document.createElement('tr');
+    const mult =
+      r.multiplier >= 1
+        ? `${r.multiplier.toFixed(r.multiplier < 10 ? 1 : 0)}×`
+        : '1×';
+    tr.innerHTML = `
+      <td>${escapeAttr(r.osLabel)}</td>
+      <td class="num">${formatMoney(r.grossCostPerMonth)}</td>
+      <td class="num">${mult}</td>
+    `;
+    tbody.appendChild(tr);
+  }
+}
+
 function renderTips(bill) {
   const ul = $('#tips');
   ul.innerHTML = '';
@@ -234,11 +329,41 @@ function renderTips(bill) {
   for (const t of tips) {
     const li = document.createElement('li');
     li.className = `tip ${t.impact}`;
-    li.innerHTML = `
+    let html = `
       <div class="tt">${escapeAttr(t.title)} <span class="badge">${t.impact}</span></div>
       <div class="td">${escapeAttr(t.detail)}</div>
     `;
+    if (t.yaml) {
+      html += `
+      <div class="tip-yaml">
+        <button type="button" class="btn tiny copy-yaml">Copy YAML</button>
+        <pre><code>${escapeAttr(t.yaml)}</code></pre>
+      </div>`;
+    }
+    li.innerHTML = html;
+    if (t.yaml) {
+      const btn = li.querySelector('.copy-yaml');
+      btn.addEventListener('click', () => copyText(t.yaml, btn, 'Copy YAML'));
+    }
     ul.appendChild(li);
+  }
+}
+
+async function copyText(text, btn, label) {
+  let ok = false;
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(text);
+      ok = true;
+    }
+  } catch {
+    ok = false;
+  }
+  if (btn) {
+    btn.textContent = ok ? 'Copied ✓' : 'Copy failed';
+    setTimeout(() => {
+      btn.textContent = label;
+    }, 1500);
   }
 }
 
@@ -272,6 +397,36 @@ function loadExample(key) {
   render();
 }
 
+// ---- paste-your-workflow-YAML import --------------------------------------
+
+function importYaml(text) {
+  const status = $('#yaml-status');
+  const { workflows, warnings } = parseWorkflowYaml(text, {
+    minutes: 5,
+    runsPerDay: 5,
+  });
+  if (workflows.length === 0) {
+    if (status) {
+      status.textContent =
+        (warnings[0] || 'Could not find any jobs.') +
+        ' Paste a full workflow file (with a jobs: block).';
+      status.className = 'yaml-status err';
+    }
+    return;
+  }
+  state.workflows = workflows;
+  renderWorkflowRows();
+  render();
+  if (status) {
+    const n = workflows.length;
+    status.textContent =
+      `Imported ${n} job${n === 1 ? '' : 's'}. ` +
+      'Set minutes/run and runs/day for each — those are not in the YAML.' +
+      (warnings.length ? ' (' + warnings.join(' ') + ')' : '');
+    status.className = 'yaml-status ok';
+  }
+}
+
 function renderExampleChips() {
   const box = $('#examples');
   box.innerHTML = '';
@@ -287,10 +442,34 @@ function renderExampleChips() {
 
 // ---- init -----------------------------------------------------------------
 
+// Apply a decoded state object onto the live state + form controls.
+function applyState(next) {
+  if (!next) return;
+  state.plan = next.plan;
+  state.isPrivate = next.isPrivate;
+  state.seats = next.seats;
+  state.workflows = next.workflows.map((w) => ({ ...w }));
+  $('#plan').value = state.plan;
+  $('#repo').value = state.isPrivate ? 'private' : 'public';
+  $('#seats').value = state.seats;
+}
+
 export function init() {
-  // Pricing update date stamp.
+  // Pricing update date stamp + verifiable sources.
   const stamp = $('#pricing-date');
   if (stamp) stamp.textContent = PRICING_UPDATED;
+  const note = $('#pricing-note');
+  if (note) note.textContent = PRICING_NOTE;
+  const calcLink = $('#src-calculator');
+  if (calcLink) calcLink.href = PRICING_SOURCES.calculator;
+  const docsLink = $('#src-docs');
+  if (docsLink) docsLink.href = PRICING_SOURCES.billingDocs;
+
+  // Hydrate from a shared permalink if present (falls back to defaults).
+  if (typeof window !== 'undefined' && window.location && window.location.hash) {
+    const decoded = decodeState(window.location.hash);
+    if (decoded && decoded.workflows.length > 0) applyState(decoded);
+  }
 
   renderExampleChips();
   renderWorkflowRows();
@@ -307,6 +486,37 @@ export function init() {
     $(`#${id}`).addEventListener('change', render);
     $(`#${id}`).addEventListener('input', render);
   }
+
+  // Paste-your-workflow-YAML controls.
+  const importBtn = $('#yaml-import');
+  if (importBtn) {
+    importBtn.addEventListener('click', () => importYaml($('#yaml-input').value));
+  }
+  const yamlInput = $('#yaml-input');
+  if (yamlInput) {
+    // Drag-and-drop a .yml file onto the textarea.
+    yamlInput.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      yamlInput.classList.add('drag');
+    });
+    yamlInput.addEventListener('dragleave', () => yamlInput.classList.remove('drag'));
+    yamlInput.addEventListener('drop', (e) => {
+      e.preventDefault();
+      yamlInput.classList.remove('drag');
+      const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        yamlInput.value = String(reader.result || '');
+        importYaml(yamlInput.value);
+      };
+      reader.readAsText(file);
+    });
+  }
+
+  // Copy-link-to-this-estimate.
+  const shareBtn = $('#share-link');
+  if (shareBtn) shareBtn.addEventListener('click', () => copyShareLink(shareBtn));
 
   render();
 }

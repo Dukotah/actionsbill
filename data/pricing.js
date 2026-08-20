@@ -1,26 +1,52 @@
 // GitHub Actions pricing data, embedded from GitHub's public pricing page.
 // Update this file when GitHub changes rates and bump PRICING_UPDATED.
 //
-// Sources:
+// Sources (verified against the official calculator):
+//   https://github.com/pricing/calculator
 //   https://docs.github.com/en/billing/managing-billing-for-github-actions/about-billing-for-github-actions
-//   https://github.com/pricing
 //
-// The January 2026 change: GitHub added a flat platform fee of $0.002 per
-// runner-minute on top of the existing per-minute runner (compute) rate.
-// This applies to GitHub-hosted runners on metered (private-repo) usage.
+// What actually happened in 2026 (this is the opposite of the early rumor):
+//   * On Jan 1 2026 GitHub CUT hosted-runner prices by roughly 39%:
+//       Linux   $0.008 -> $0.006 /min
+//       Windows $0.016 -> $0.010 /min
+//       macOS   $0.080 -> $0.062 /min
+//     The $0.002/min "platform fee" that made headlines is ALREADY BUNDLED
+//     into these lower hosted rates — it is not an extra line on top.
+//   * A SEPARATE $0.002/min charge for SELF-HOSTED runners was announced on
+//     Dec 16 2025 for a Mar 1 2026 start, then postponed within ~48 hours
+//     after backlash and never took effect. It is NOT charged today.
+//
+// So: hosted metered minutes bill at the rates below, with no extra per-minute
+// fee stacked on top. Public repos on standard runners remain free.
 
-export const PRICING_UPDATED = '2026-01-15';
+export const PRICING_UPDATED = '2026-08-19';
 
-// Platform fee added January 2026, charged per runner-minute on top of compute.
-export const PLATFORM_FEE_PER_MIN = 0.002;
+// Clickable sources shown in the UI so a skeptical dev can verify the numbers.
+export const PRICING_SOURCES = {
+  calculator: 'https://github.com/pricing/calculator',
+  billingDocs:
+    'https://docs.github.com/en/billing/managing-billing-for-github-actions/about-billing-for-github-actions',
+};
 
-// Per-minute compute rates for the standard (2-core class) GitHub-hosted runners.
-// These are the "runner" portion; the platform fee is added on top.
+// One-line summary of the 2026 change for display next to the pricing date.
+export const PRICING_NOTE =
+  'GitHub cut hosted Actions rates ~39% on Jan 1 2026 (the $0.002/min platform ' +
+  'fee is already bundled in these rates). The separate self-hosted per-minute ' +
+  'fee announced in Dec 2025 was postponed and never took effect.';
+
+// No extra per-minute platform fee is stacked on hosted rates — the 2026 fee is
+// bundled into the compute rates below, and the separate self-hosted fee that was
+// announced never took effect. Kept exported (as 0) for API stability.
+export const PLATFORM_FEE_PER_MIN = 0;
+
+// Per-minute rates for the standard (2-core class) GitHub-hosted runners,
+// post the Jan 1 2026 price cut. The platform fee is already included; nothing
+// is added on top.
 export const RUNNERS = {
   linux: {
     id: 'linux',
     label: 'Linux',
-    computePerMin: 0.008,
+    computePerMin: 0.006,
     // Larger runners and other OSes bill Linux-minutes at a multiplier when
     // drawing down the plan's included allowance. Linux is the 1x baseline.
     allowanceMultiplier: 1,
@@ -28,13 +54,13 @@ export const RUNNERS = {
   windows: {
     id: 'windows',
     label: 'Windows',
-    computePerMin: 0.016,
+    computePerMin: 0.01,
     allowanceMultiplier: 2,
   },
   macos: {
     id: 'macos',
     label: 'macOS',
-    computePerMin: 0.08,
+    computePerMin: 0.062,
     allowanceMultiplier: 10,
   },
 };

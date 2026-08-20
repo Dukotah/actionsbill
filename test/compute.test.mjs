@@ -38,7 +38,7 @@ test('billedMinutes returns 0 for non-positive or invalid input', () => {
 
 test('getRunner returns the requested runner', () => {
   assert.equal(getRunner('windows').id, 'windows');
-  assert.equal(getRunner('macos').computePerMin, 0.08);
+  assert.equal(getRunner('macos').computePerMin, 0.062);
 });
 
 test('getRunner defaults to Linux for unknown OS', () => {
@@ -54,43 +54,43 @@ test('getPlan returns the requested plan and defaults to free', () => {
 
 // ---- computeWorkflow -------------------------------------------------------
 
-test('computeWorkflow: Linux cost per run includes the platform fee', () => {
+test('computeWorkflow: Linux cost per run uses the post-2026-cut rate (fee bundled)', () => {
   const wf = { name: 'CI', minutes: 5, runsPerDay: 1, os: 'linux', parallelJobs: 1 };
   const r = computeWorkflow(wf, { isPrivate: true });
-  // 5 min * (0.008 + 0.002) = 0.05
-  assert.equal(r.perMinRate, 0.01);
-  assert.equal(r.costPerRun, 0.05);
+  // 5 min * 0.006 = 0.03  (the $0.002 fee is bundled into 0.006, not added on top)
+  assert.equal(r.perMinRate, 0.006);
+  assert.ok(Math.abs(r.costPerRun - 0.03) < 1e-9);
 });
 
-test('computeWorkflow: Windows compute rate is 2x Linux plus platform fee', () => {
+test('computeWorkflow: Windows rate is the post-cut 0.010/min', () => {
   const wf = { minutes: 10, runsPerDay: 1, os: 'windows', parallelJobs: 1 };
   const r = computeWorkflow(wf, { isPrivate: true });
-  // 10 * (0.016 + 0.002) = 0.18
-  assert.ok(Math.abs(r.perMinRate - 0.018) < 1e-9);
-  assert.ok(Math.abs(r.costPerRun - 0.18) < 1e-9);
+  // 10 * 0.010 = 0.10
+  assert.ok(Math.abs(r.perMinRate - 0.01) < 1e-9);
+  assert.ok(Math.abs(r.costPerRun - 0.1) < 1e-9);
 });
 
-test('computeWorkflow: macOS compute rate is 10x Linux plus platform fee', () => {
+test('computeWorkflow: macOS rate is the post-cut 0.062/min', () => {
   const wf = { minutes: 3, runsPerDay: 1, os: 'macos', parallelJobs: 1 };
   const r = computeWorkflow(wf, { isPrivate: true });
-  // 3 * (0.08 + 0.002) = 0.246
-  assert.ok(Math.abs(r.perMinRate - 0.082) < 1e-9);
-  assert.ok(Math.abs(r.costPerRun - 0.246) < 1e-9);
+  // 3 * 0.062 = 0.186
+  assert.ok(Math.abs(r.perMinRate - 0.062) < 1e-9);
+  assert.ok(Math.abs(r.costPerRun - 0.186) < 1e-9);
 });
 
 test('computeWorkflow: parallel jobs multiply cost and minutes', () => {
   const wf = { minutes: 4, runsPerDay: 1, os: 'linux', parallelJobs: 3 };
   const r = computeWorkflow(wf, { isPrivate: true });
   assert.equal(r.jobMinutesPerRun, 12);
-  // 12 * 0.01 = 0.12
-  assert.ok(Math.abs(r.costPerRun - 0.12) < 1e-9);
+  // 12 * 0.006 = 0.072
+  assert.ok(Math.abs(r.costPerRun - 0.072) < 1e-9);
 });
 
 test('computeWorkflow: fractional minutes are rounded up before billing', () => {
   const wf = { minutes: 2.3, runsPerDay: 1, os: 'linux', parallelJobs: 1 };
   const r = computeWorkflow(wf, { isPrivate: true });
   assert.equal(r.billedMinutesPerRun, 3);
-  assert.ok(Math.abs(r.costPerRun - 0.03) < 1e-9);
+  assert.ok(Math.abs(r.costPerRun - 0.018) < 1e-9);
 });
 
 test('computeWorkflow: public repos cost nothing and draw no allowance', () => {
@@ -113,7 +113,7 @@ test('computeWorkflow: allowance multiplier applies for Windows/macOS', () => {
 test('computeWorkflow: monthly = per-run * runsPerDay * days-per-month', () => {
   const wf = { minutes: 5, runsPerDay: 4, os: 'linux', parallelJobs: 1 };
   const r = computeWorkflow(wf, { isPrivate: true });
-  const expected = 0.05 * 4 * DAYS_PER_MONTH;
+  const expected = 0.03 * 4 * DAYS_PER_MONTH; // 5 min * 0.006 = 0.03/run
   assert.ok(Math.abs(r.costPerMonth - expected) < 1e-9);
 });
 
@@ -171,13 +171,14 @@ test('computeBill: usage over the allowance produces overage cost', () => {
   assert.equal(bill.withinAllowance, false);
 });
 
-test('computeBill: overage cost fraction matches spilled allowance fraction', () => {
+test('computeBill: single-OS overage bills the spilled minutes at the real rate', () => {
+  // One Linux line: overage minutes * Linux rate (0.006). billed==allowance
+  // minutes here (1x multiplier), so overageCost == overageMinutes * 0.006.
   const bill = computeBill(
     [{ name: 'Heavy', minutes: 60, runsPerDay: 3, os: 'linux', parallelJobs: 1 }],
     { plan: 'free', isPrivate: true, seats: 1 }
   );
-  const frac = bill.overageMinutes / bill.allowanceMinutesUsed;
-  assert.ok(Math.abs(bill.overageCost - bill.grossCostPerMonth * frac) < 1e-9);
+  assert.ok(Math.abs(bill.overageCost - bill.overageMinutes * 0.006) < 1e-6);
 });
 
 test('computeBill: Team plan has a higher allowance than Free', () => {
@@ -321,11 +322,13 @@ test('formatMinutes rounds and adds a thousands separator', () => {
 
 // ---- pricing sanity --------------------------------------------------------
 
-test('pricing constants match GitHub public rates', () => {
-  assert.equal(PLATFORM_FEE_PER_MIN, 0.002);
-  assert.equal(RUNNERS.linux.computePerMin, 0.008);
-  assert.equal(RUNNERS.windows.computePerMin, 0.016);
-  assert.equal(RUNNERS.macos.computePerMin, 0.08);
+test('pricing constants match the post-2026-cut GitHub public rates', () => {
+  // The $0.002 platform fee is bundled into the hosted rates, not stacked on
+  // top; the separate self-hosted fee never took effect. So no extra per-min fee.
+  assert.equal(PLATFORM_FEE_PER_MIN, 0);
+  assert.equal(RUNNERS.linux.computePerMin, 0.006);
+  assert.equal(RUNNERS.windows.computePerMin, 0.01);
+  assert.equal(RUNNERS.macos.computePerMin, 0.062);
   assert.equal(RUNNERS.windows.allowanceMultiplier, 2);
   assert.equal(RUNNERS.macos.allowanceMultiplier, 10);
 });
